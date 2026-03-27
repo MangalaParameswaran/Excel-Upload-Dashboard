@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flinki Sprint Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --surface: rgba(255, 255, 255, 0.75); 
+            --surface-hover: rgba(255, 255, 255, 0.9);
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-tertiary: #94a3b8;
+            --border-light: rgba(255, 255, 255, 0.6); 
+            --flinki-gradient: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+            --flinki-glow: rgba(99, 102, 241, 0.25);
+            
+            --chart-fe: #10b981;    
+            --chart-be: #3b82f6;    
+            --chart-mob: #f59e0b;   
+            --chart-test: #8b5cf6;  
+            --chart-inf: #f43f5e;   
+
+            --shadow-glass: 0 8px 32px 0 rgba(31, 38, 135, 0.07);
+            --radius-lg: 24px;
+        }
+
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            color: var(--text-primary); 
+            margin: 0; 
+            padding: 20px 30px; 
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Ambient Animated Background */
+        .ambient-bg {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: -1; background: #f8fafc; overflow: hidden;
+        }
+        .orb {
+            position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.7;
+            animation: float 20s infinite alternate ease-in-out;
+        }
+        .orb-1 { width: 600px; height: 600px; background: #e0e7ff; top: -150px; left: -150px; }
+        .orb-2 { width: 700px; height: 700px; background: #f3e8ff; bottom: -200px; right: -100px; animation-delay: -5s; }
+        .orb-3 { width: 500px; height: 500px; background: #d1fae5; top: 30%; left: 40%; animation-delay: -10s; }
+        
+        @keyframes float {
+            0% { transform: translate(0px, 0px) scale(1); }
+            100% { transform: translate(60px, 60px) scale(1.1); }
+        }
+
+        .container { max-width: 1800px; width: 100%; margin: auto; }
+
+        .glass-card {
+            background: var(--surface); 
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border-light);
+            box-shadow: var(--shadow-glass);
+            border-radius: var(--radius-lg);
+        }
+
+        .header-card { 
+            padding: 20px 40px; 
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 30px; position: sticky; top: 20px; z-index: 100;
+        }
+        
+        .brand-container { display: flex; align-items: center; gap: 12px; }
+        .brand-logo { 
+            background: var(--flinki-gradient); color: white; 
+            width: 40px; height: 40px; border-radius: 12px; 
+            display: flex; align-items: center; justify-content: center; 
+            font-weight: 800; font-size: 20px; box-shadow: 0 4px 12px var(--flinki-glow);
+        }
+        .header-card h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+        .header-card h1 span { background: var(--flinki-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        
+        .upload-zone {
+            display: inline-flex; padding: 12px 28px; background: rgba(255,255,255,0.9);
+            border: 2px dashed #cbd5e1; border-radius: 14px; cursor: pointer; align-items: center;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .upload-zone:hover { 
+            border-color: #6366f1; background: #ffffff; 
+            transform: translateY(-2px); box-shadow: 0 10px 20px -5px var(--flinki-glow);
+        }
+        .upload-zone input[type="file"] { display: none; }
+        .upload-label { font-size: 15px; font-weight: 700; color: #4f46e5; cursor: pointer; display: flex; align-items: center; gap: 10px; margin: 0;}
+
+        .kpi-container { display: flex; gap: 30px; margin-bottom: 30px; }
+        .kpi-card { 
+            flex: 1; padding: 32px 40px; display: flex; flex-direction: column; 
+            justify-content: center; position: relative; overflow: hidden; transition: transform 0.3s ease;
+        }
+        .kpi-card:hover { transform: translateY(-4px); }
+        .kpi-main::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 6px; background: var(--chart-fe); }
+        .kpi-others::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 6px; background: var(--chart-mob); }
+        
+        .kpi-title { font-size: 14px; color: var(--text-secondary); font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
+        .kpi-value { font-size: 56px; font-weight: 800; color: var(--text-primary); margin-top: 10px; line-height: 1; letter-spacing: -0.03em;}
+
+        .chart-box { padding: 40px; margin-bottom: 30px; }
+        .chart-title { font-size: 20px; font-weight: 800; margin-bottom: 24px; color: var(--text-primary); display: flex; align-items: center; gap: 12px; }
+        .chart-title::before { content: ''; display: block; width: 12px; height: 12px; border-radius: 4px; background: var(--flinki-gradient); }
+
+        .analytics-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 30px; margin-bottom: 30px; }
+        .analytics-card { padding: 32px; }
+        .pie-container { position: relative; height: 320px; width: 100%; display: flex; justify-content: center; align-items: center;}
+        
+        /* --- NEW: Massive Section Divider --- */
+        .section-divider {
+            display: flex; align-items: center; text-align: center;
+            margin: 60px 0; color: var(--text-tertiary);
+            font-weight: 800; text-transform: uppercase; letter-spacing: 0.15em; font-size: 14px;
+        }
+        .section-divider::before, .section-divider::after {
+            content: ''; flex: 1; border-bottom: 2px dashed rgba(148, 163, 184, 0.4);
+        }
+        .section-divider::before { margin-right: 30px; }
+        .section-divider::after { margin-left: 30px; }
+
+        .table-responsive { overflow-x: auto; max-height: 380px; overflow-y: auto; border-radius: 12px; border: 1px solid rgba(255,255,255,0.5);}
+        .table-responsive::-webkit-scrollbar { width: 8px; height: 8px; }
+        .table-responsive::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 4px; }
+        
+        .data-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: 14px; }
+        .data-table th { 
+            background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px);
+            padding: 16px 20px; font-weight: 800; color: var(--text-secondary); 
+            text-transform: uppercase; letter-spacing: 0.05em; font-size: 12px;
+            position: sticky; top: 0; border-bottom: 1px solid var(--border-light); z-index: 10; 
+        }
+        .data-table td { padding: 16px 20px; border-bottom: 1px solid var(--border-light); color: var(--text-primary); font-weight: 600; }
+        .data-table tbody tr { transition: background-color 0.2s; }
+        .data-table tbody tr:hover { background: rgba(255, 255, 255, 0.9); }
+        
+        .status-badge { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.02em;}
+        .status-completed { background: rgba(220, 252, 231, 0.8); color: #166534; }
+        .status-progress { background: rgba(219, 234, 254, 0.8); color: #1e40af; }
+        .status-todo { background: rgba(254, 249, 195, 0.8); color: #854d0e; }
+        .status-default { background: rgba(241, 245, 249, 0.8); color: #475569; }
+
+        #dashboard-content { display: none; animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        #empty-state { text-align: center; padding: 100px 20px; color: var(--text-tertiary); font-weight: 700; font-size: 18px;}
+        
+        @keyframes slideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="ambient-bg">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+</div>
+
+<div class="container">
+    
+    <div class="header-card glass-card">
+        <div class="brand-container">
+            <div class="brand-logo">F</div>
+            <h1><span>Flinki</span> Sprint Intelligence</h1>
+        </div>
+        <div class="upload-zone" onclick="document.getElementById('excelUpload').click()">
+            <label class="upload-label">
+                <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+                Upload Dataset
+            </label>
+            <input type="file" id="excelUpload" accept=".xlsx, .xls, .csv">
+        </div>
+    </div>
+
+    <div id="empty-state">
+        <svg width="64" height="64" fill="none" stroke="#cbd5e1" stroke-width="2" style="margin-bottom:16px" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+        <br>Waiting for Sprint Data...
+    </div>
+
+    <div id="dashboard-content">
+        <div class="kpi-container">
+            <div class="kpi-card glass-card kpi-main">
+                <div class="kpi-title">Total Effort (Main)</div>
+                <div class="kpi-value" id="kpi-main-val">0<span style="font-size: 24px; color: var(--text-tertiary)">h</span></div>
+            </div>
+            <div class="kpi-card glass-card kpi-others">
+                <div class="kpi-title">Total Effort (Others)</div>
+                <div class="kpi-value" id="kpi-others-val">0<span style="font-size: 24px; color: var(--text-tertiary)">h</span></div>
+            </div>
+        </div>
+
+        <div class="chart-box glass-card">
+            <div class="chart-title">Core Sprint Velocity</div>
+            <canvas id="mainChart" height="90"></canvas>
+        </div>
+        
+        <div class="analytics-grid">
+            <div class="analytics-card glass-card">
+                <div class="chart-title" style="font-size: 16px; margin-bottom: 0;">Total Effort Distribution</div>
+                <div class="pie-container"><canvas id="mainPieChart"></canvas></div>
+            </div>
+            <div class="analytics-card glass-card">
+                <div class="chart-title" style="font-size: 16px;">Core Task Details</div>
+                <div id="mainTableContainer"></div>
+            </div>
+        </div>
+
+        <div class="section-divider">Other Items</div>
+
+        <div class="chart-box glass-card">
+            <div class="chart-title">"Others" Velocity</div>
+            <canvas id="othersChart" height="80"></canvas>
+        </div>
+        
+        <div class="analytics-grid">
+            <div class="analytics-card glass-card">
+                <div class="chart-title" style="font-size: 16px; margin-bottom: 0;">Total Effort Distribution</div>
+                <div class="pie-container"><canvas id="othersPieChart"></canvas></div>
+            </div>
+            <div class="analytics-card glass-card">
+                <div class="chart-title" style="font-size: 16px;">Auxiliary Task Details</div>
+                <div id="othersTableContainer"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentMainChart = null, currentOthersChart = null;
+    let currentMainPie = null, currentOthersPie = null;
+
+    const colors = { fe: '#10b981', be: '#3b82f6', mobile: '#f59e0b', testing: '#8b5cf6', infra: '#f43f5e' };
+
+    document.getElementById('excelUpload').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, {type: 'array'});
+            const rawJsonData = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]], { defval: "" });
+            
+            processData(rawJsonData);
+            document.getElementById('empty-state').style.display = 'none';
+            document.getElementById('dashboard-content').style.display = 'block';
+
+            document.getElementById('excelUpload').value = '';
+        };
+        reader.readAsArrayBuffer(file);
+    });
+
+    function getSafeValue(row, possibleNames) {
+        for (let key in row) {
+            let cleanKey = key.trim().toLowerCase();
+            for (let name of possibleNames) { if (cleanKey === name.toLowerCase()) return parseFloat(row[key]) || 0; }
+        } return 0;
+    }
+
+    function getSafeText(row, possibleNames) {
+        for (let key in row) {
+            let cleanKey = key.trim().toLowerCase();
+            for (let name of possibleNames) { if (cleanKey === name.toLowerCase()) return row[key] || ""; }
+        } return "";
+    }
+
+    function wrapText(text, maxChars) {
+        if (!text) return ["No description"];
+        const words = text.split(' ');
+        let lines = [], currentLine = '';
+        words.forEach(word => {
+            if ((currentLine + word).length > maxChars) { lines.push(currentLine.trim()); currentLine = word + ' '; } 
+            else { currentLine += word + ' '; }
+        });
+        if (currentLine) lines.push(currentLine.trim());
+        return lines;
+    }
+
+    const topLabelsPlugin = {
+        id: 'topLabels',
+        afterDatasetsDraw(chart) {
+            const { ctx, data } = chart;
+            ctx.save(); ctx.font = '800 13px "Plus Jakarta Sans", sans-serif'; ctx.fillStyle = '#0f172a';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+            data.labels.forEach((_, i) => {
+                let total = 0;
+                data.datasets.forEach(dataset => { total += dataset.data[i] || 0; });
+                if (total > 0) {
+                    const meta = chart.getDatasetMeta(0); 
+                    if (meta.data[i]) ctx.fillText(total, meta.data[i].x, chart.scales.y.getPixelForValue(total) - 8);
+                }
+            });
+            ctx.restore();
+        }
+    };
+
+    function processData(rawJsonData) {
+        const mainData = [], othersData = [];
+        let mainTotalHours = 0, othersTotalHours = 0;
+
+        rawJsonData.forEach(row => {
+            const cardVal = getSafeText(row, ["card"]);
+            if (!cardVal || String(cardVal).trim() === "") return; 
+
+            const cardStr = String(cardVal).trim().toUpperCase();
+            const rowTotal = getSafeValue(row, ["fe hrs", "fe hours"]) + getSafeValue(row, ["be hrs", "be hours"]) + getSafeValue(row, ["mobile hrs", "mobile hours"]) + getSafeValue(row, ["testing hrs", "testing hours"]) + getSafeValue(row, ["infra hrs", "infra hours"]);
+
+            if ((cardStr === "OTHERS" || cardStr === "OTHER") && rowTotal === 0) return;
+
+            if (cardStr.startsWith("FLI")) { mainData.push(row); mainTotalHours += rowTotal; } 
+            else { othersData.push(row); othersTotalHours += rowTotal; }
+        });
+
+        document.getElementById('kpi-main-val').innerHTML = `${mainTotalHours}<span style="font-size: 28px; color: var(--text-tertiary); margin-left:4px;">h</span>`;
+        document.getElementById('kpi-others-val').innerHTML = `${othersTotalHours}<span style="font-size: 28px; color: var(--text-tertiary); margin-left:4px;">h</span>`;
+
+        drawChart('mainChart', mainData, false, currentMainChart, (c) => currentMainChart = c);
+        drawChart('othersChart', othersData, true, currentOthersChart, (c) => currentOthersChart = c);
+        drawPieChart('mainPieChart', mainData, currentMainPie, (c) => currentMainPie = c);
+        drawPieChart('othersPieChart', othersData, currentOthersPie, (c) => currentOthersPie = c);
+        drawTable('mainTableContainer', mainData, false);
+        drawTable('othersTableContainer', othersData, true);
+    }
+
+    function drawChart(canvasId, dataset, isOthersChart, chartInstance, saveInstanceCallback) {
+        if (chartInstance) chartInstance.destroy();
+        Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
+        const newChart = new Chart(document.getElementById(canvasId).getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: dataset.map((row) => getSafeText(row, ["card"])),
+                datasets: [
+                    { label: 'Front-End', data: dataset.map(r => getSafeValue(r, ["fe hrs", "fe hours"])), backgroundColor: colors.fe, borderRadius: 6 },
+                    { label: 'Back-End', data: dataset.map(r => getSafeValue(r, ["be hrs", "be hours"])), backgroundColor: colors.be, borderRadius: 6 },
+                    { label: 'Mobile', data: dataset.map(r => getSafeValue(r, ["mobile hrs", "mobile hours"])), backgroundColor: colors.mobile, borderRadius: 6 },
+                    { label: 'Testing', data: dataset.map(r => getSafeValue(r, ["testing hrs", "testing hours"])), backgroundColor: colors.testing, borderRadius: 6 },
+                    { label: 'Infra', data: dataset.map(r => getSafeValue(r, ["infra hrs", "infra hours"])), backgroundColor: colors.infra, borderRadius: 6 }
+                ]
+            },
+            options: {
+                responsive: true, layout: { padding: { top: 40, bottom: 10 } },
+                scales: {
+                    x: { stacked: true, grid: { display: false }, ticks: { font: {weight: '700'}, maxRotation: 45, minRotation: 45, callback: function(val) { let l = this.getLabelForValue(val); return l.length > 14 ? l.substring(0, 14) + '...' : l; }}},
+                    y: { stacked: true, title: { display: false }, grid: { color: 'rgba(0,0,0,0.05)', borderDash: [6, 6] }, border: {display: false} }
+                },
+                plugins: {
+                    legend: { position: 'bottom', labels: { usePointStyle: true, padding: 20, font: { size: 13, weight: '700' } } },
+                    tooltip: {
+                        backgroundColor: 'rgba(15, 23, 42, 0.95)', titleFont: { size: 15, weight: '800' }, bodyFont: { size: 13, weight: '500' }, padding: 16, cornerRadius: 12,
+                        callbacks: {
+                            beforeBody: function(context) {
+                                const row = dataset[context[0].dataIndex];
+                                const totalHours = getSafeValue(row, ["fe hrs", "fe hours"]) + getSafeValue(row, ["be hrs", "be hours"]) + getSafeValue(row, ["mobile hrs", "mobile hours"]) + getSafeValue(row, ["testing hrs", "testing hours"]) + getSafeValue(row, ["infra hrs", "infra hours"]);
+                                return [ 'Card: ' + (isOthersChart ? `Others (${getSafeText(row, ["card"])})` : getSafeText(row, ["card"])), 'Status: ' + (getSafeText(row, ["status"]) || "N/A"), 'Total Hours: ' + totalHours, '', 'Description: ', ...wrapText(getSafeText(row, ["description", "desc"]) || "No description", 70), '' ];
+                            }
+                        }
+                    }
+                }
+            },
+            plugins: [topLabelsPlugin]
+        });
+        saveInstanceCallback(newChart);
+    }
+
+    function drawPieChart(canvasId, dataset, chartInstance, saveInstanceCallback) {
+        if (chartInstance) chartInstance.destroy();
+        let tFE=0, tBE=0, tMob=0, tTest=0, tInf=0;
+        dataset.forEach(row => {
+            tFE += getSafeValue(row, ["fe hrs", "fe hours"]); tBE += getSafeValue(row, ["be hrs", "be hours"]);
+            tMob += getSafeValue(row, ["mobile hrs", "mobile hours"]); tTest += getSafeValue(row, ["testing hrs", "testing hours"]); tInf += getSafeValue(row, ["infra hrs", "infra hours"]);
+        });
+        const newPie = new Chart(document.getElementById(canvasId).getContext('2d'), {
+            type: 'doughnut',
+            data: { labels: ['Front-End', 'Back-End', 'Mobile', 'Testing', 'Infra'], datasets: [{ data: [tFE, tBE, tMob, tTest, tInf], backgroundColor: [colors.fe, colors.be, colors.mobile, colors.testing, colors.infra], borderWidth: 0, hoverOffset: 8 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { usePointStyle: true, boxWidth: 10, padding: 16, font: { weight: '700' } } }, tooltip: { backgroundColor: 'rgba(15, 23, 42, 0.98)', padding: 12, cornerRadius: 8 } }, cutout: '75%', layout: { padding: 20 } }
+        });
+        saveInstanceCallback(newPie);
+    }
+
+    function drawTable(containerId, dataset, isOthers) {
+        let html = '<div class="table-responsive"><table class="data-table"><thead><tr><th>Task Ref</th><th>Current Status</th><th>FE</th><th>BE</th><th>Mob</th><th>Test</th><th>Infra</th><th>Total</th></tr></thead><tbody>';
+        dataset.forEach(row => {
+            const rawStatus = getSafeText(row, ["status"]) || "Unknown";
+            let badgeClass = 'status-default';
+            if(rawStatus.toLowerCase().includes('complet')) badgeClass = 'status-completed';
+            else if(rawStatus.toLowerCase().includes('progress')) badgeClass = 'status-progress';
+            else if(rawStatus.toLowerCase().includes('to-do')) badgeClass = 'status-todo';
+
+            const fe = getSafeValue(row, ["fe hrs", "fe hours"]), be = getSafeValue(row, ["be hrs", "be hours"]), mob = getSafeValue(row, ["mobile hrs", "mobile hours"]), test = getSafeValue(row, ["testing hrs", "testing hours"]), inf = getSafeValue(row, ["infra hrs", "infra hours"]);
+            const total = fe + be + mob + test + inf;
+
+            html += `<tr>
+                <td><strong>${isOthers ? `Others (${getSafeText(row, ["card"])})` : getSafeText(row, ["card"])}</strong></td>
+                <td><span class="status-badge ${badgeClass}">${rawStatus}</span></td>
+                <td style="color:${fe>0?colors.fe:'#94a3b8'}">${fe || '-'}</td><td style="color:${be>0?colors.be:'#94a3b8'}">${be || '-'}</td><td style="color:${mob>0?colors.mobile:'#94a3b8'}">${mob || '-'}</td><td style="color:${test>0?colors.testing:'#94a3b8'}">${test || '-'}</td><td style="color:${inf>0?colors.infra:'#94a3b8'}">${inf || '-'}</td>
+                <td><strong style="font-size:16px;">${total}</strong></td>
+            </tr>`;
+        });
+        document.getElementById(containerId).innerHTML = html + '</tbody></table></div>';
+    }
+</script>
+
+</body>
+</html>
